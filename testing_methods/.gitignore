@@ -6,5 +6,10 @@
 *.png
 __pycache__/
 
-# ...except the curated exhibits under results/, see results/README.md
+# ...except two curated sets:
+#   results/            the exhibits, see results/README.md
+#   annotations/clips/  the annotated test clips -- labels.csv is useless
+#                       without the exact files it indexes, and the sources
+#                       these were cut from are already going dead
 !results/**
+!annotations/clips/**

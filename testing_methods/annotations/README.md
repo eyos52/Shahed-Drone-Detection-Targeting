@@ -1,5 +1,14 @@
 # annotations
 
+`clips/` — the 12 annotated test clips themselves, 6 MB, plus `keepers.tsv`
+mapping each back to its source video and timestamp. They are committed rather
+than left on Box because `labels.csv` indexes these exact files by frame
+number and is worthless without them, and because the sources are going dead:
+all 13 source tweets behind the original `result_videos/` now return HTTP 404.
+
+Clip tags in `labels.csv` (`k01`, `k11`, ...) match the filename prefixes in
+`clips/`.
+
 `labels.csv` — all CVAT annotations in one file, 3,662 rows across 12 clips.
 
     clip,frame,cls,cx,cy,w,h
@@ -32,4 +41,5 @@ IoU is loosened from 0.5 to 0.1, so some boxes are loose. Treat per-frame IoU
 with caution; frame-level presence/absence is reliable.
 
 The original CVAT exports (`job_*_yolo 1.1.zip`) are not committed — the repo
-root `.gitignore` excludes `*.zip`. They are in Box alongside the clips.
+root `.gitignore` excludes `*.zip`. They are in Box under
+`Senior Design TI Drone/Test Video Set/`.
