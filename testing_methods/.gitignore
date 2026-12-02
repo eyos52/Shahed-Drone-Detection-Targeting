@@ -1,7 +1,10 @@
-# media is never committed -- regenerate from manifests/candidates.csv
+# media is not committed -- regenerate from manifests/candidates.csv
 *.mp4
 *.webm
 *.mkv
 *.jpg
 *.png
 __pycache__/
+
+# ...except the curated exhibits under results/, see results/README.md
+!results/**
