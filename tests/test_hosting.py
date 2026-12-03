@@ -1,12 +1,14 @@
 """Web upload checks; inference is mocked and no model is executed."""
 
 import io
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import server
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "dashboard"))
+import server  # noqa: E402
 
 
 class HostingTests(unittest.TestCase):

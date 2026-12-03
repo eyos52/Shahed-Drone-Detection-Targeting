@@ -3,7 +3,7 @@
 ## What changed
 
 - `Dockerfile`: packages the existing dashboard, Flask backend, inference script,
-  and the checkpoint already used by `server.py`. Installs CPU-only PyTorch,
+  and the checkpoint already used by `dashboard/server.py`. Installs CPU-only PyTorch,
   OpenCV's system libraries, and a Gunicorn web server. The model and detection
   algorithm are unchanged.
 - `requirements-hosting.txt`: adds Gunicorn to the existing dependencies.
@@ -11,7 +11,7 @@
   build context, excluding unrelated training outputs, datasets, and local files.
 - `render.yaml`: defines one Docker web service on Render's Free plan, with
   `/api/health` as its health-check URL. Disables SLURM for the cloud service.
-- `server.py`: limits the whole upload request to 50 MiB, returns JSON for an
+- `dashboard/server.py`: limits the whole upload request to 50 MiB, returns JSON for an
   oversized upload, gives uploads unique filenames, and allows only one model
   job at a time. Another upload receives HTTP 429 while a job is running. A
   second web thread remains available for health checks and page requests.
@@ -47,14 +47,14 @@ No account, purchase, Git commit, push, or deployment is performed by these file
 Open a terminal in the project folder. Review the changes first:
 
 ```bash
-git diff -- server.py
+git diff -- dashboard/server.py
 git status --short
 ```
 
 Confirm the required checkpoint is tracked:
 
 ```bash
-git ls-files --error-unmatch models/final_v7i_n_1280_e60/weights/last.pt
+git ls-files --error-unmatch models/shahed_n_fall26/weights/shahed_n_fall26.pt
 ```
 
 That command should print the model path. Confirm the actual checkpoint is present in the remote
@@ -63,7 +63,7 @@ repository as well; a missing file or unresolved Git LFS pointer will not work.
 When ready, commit and push the hosting changes to your team's deployment branch:
 
 ```bash
-git add Dockerfile .dockerignore requirements-hosting.txt render.yaml server.py HOSTING.md tests/test_hosting.py
+git add Dockerfile .dockerignore requirements-hosting.txt render.yaml dashboard/server.py HOSTING.md tests/test_hosting.py
 git commit -m "Prepare Flask dashboard for free hosting"
 git push
 ```
@@ -101,8 +101,8 @@ Expected: seven passing tests. Upload processing is mocked in this command.
    Use Render's provided domain; buying a domain is unnecessary.
 
 The Docker image supplies its own start command. Do not replace it with
-`python server.py`. Gunicorn listens on Render's `PORT` value and imports
-`server:app`, bypassing the local Flask development server.
+`python dashboard/server.py`. Gunicorn listens on Render's `PORT` value and imports
+`server:app` from the `dashboard/` folder, bypassing the local Flask development server.
 
 ## 5. Verify startup
 
@@ -114,7 +114,7 @@ Then append `/api/health` to the URL. Expected response:
 {
   "ok": true,
   "model_exists": true,
-  "model": "models/final_v7i_n_1280_e60/weights/last.pt"
+  "model": "models/shahed_n_fall26/weights/shahed_n_fall26.pt"
 }
 ```
 

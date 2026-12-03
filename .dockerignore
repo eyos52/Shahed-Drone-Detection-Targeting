@@ -1,13 +1,9 @@
 **
 !Dockerfile
-!requirements-dashboard.txt
 !requirements-hosting.txt
-!server.py
-!scripts/
-!scripts/run_inference.py
 !dashboard/
 !dashboard/**
 !models/
-!models/final_v7i_n_1280_e60/
-!models/final_v7i_n_1280_e60/weights/
-!models/final_v7i_n_1280_e60/weights/last.pt
+!models/shahed_n_fall26/
+!models/shahed_n_fall26/weights/
+!models/shahed_n_fall26/weights/shahed_n_fall26.pt

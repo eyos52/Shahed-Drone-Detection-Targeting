@@ -483,7 +483,7 @@ async function runModelFromDashboard() {
   } catch (error) {
     setStatus("Failed", "alert");
     showNotice(error.message.includes("Failed to fetch")
-      ? "Can't reach the backend. Start it with `python server.py`, then open http://127.0.0.1:5000."
+      ? "Can't reach the backend. Start it with `python dashboard/server.py`, then open http://127.0.0.1:5000."
       : error.message);
   } finally {
     elements.runModelLabel.textContent = "Run model";

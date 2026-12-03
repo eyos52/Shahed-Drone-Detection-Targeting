@@ -11,13 +11,12 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements-dashboard.txt requirements-hosting.txt ./
+COPY requirements-hosting.txt ./
+COPY dashboard/requirements.txt ./dashboard/requirements.txt
 RUN pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu \
     && pip install -r requirements-hosting.txt
 
-COPY server.py ./
-COPY scripts/run_inference.py ./scripts/run_inference.py
 COPY dashboard/ ./dashboard/
-COPY models/final_v7i_n_1280_e60/weights/last.pt ./models/final_v7i_n_1280_e60/weights/last.pt
+COPY models/shahed_n_fall26/weights/shahed_n_fall26.pt ./models/shahed_n_fall26/weights/shahed_n_fall26.pt
 
-CMD ["sh", "-c", "exec gunicorn server:app --bind 0.0.0.0:${PORT:-10000} --workers 1 --threads 2 --timeout 300 --access-logfile - --error-logfile -"]
+CMD ["sh", "-c", "exec gunicorn --chdir dashboard server:app --bind 0.0.0.0:${PORT:-10000} --workers 1 --threads 2 --timeout 300 --access-logfile - --error-logfile -"]
