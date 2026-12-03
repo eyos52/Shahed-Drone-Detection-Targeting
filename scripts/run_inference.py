@@ -11,7 +11,6 @@ Example:
 
 import argparse
 import json
-import shutil
 from pathlib import Path
 
 
@@ -55,33 +54,43 @@ def run_inference(model_path, video_path, conf=0.25, imgsz=640, save_annotated=F
         raise FileNotFoundError(f"Video not found: {video_path}")
 
     capture = cv2.VideoCapture(str(video_path))
+    if not capture.isOpened():
+        raise RuntimeError(f"Could not open video: {video_path}")
     fps = capture.get(cv2.CAP_PROP_FPS) or 0
     frame_count = int(capture.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
     width_px = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
     height_px = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
-    capture.release()
     fps = fps if fps > 0 else None
 
     model = YOLO(str(model_path))
-    results = model.predict(
-        source=str(video_path),
-        conf=conf,
-        imgsz=imgsz,
-        save=save_annotated,
-        stream=True,
-        verbose=False,
-    )
 
     detections = []
     class_counts = {}
-    annotated_save_dir = None
-    frames_processed = 0
+    # Real presentation time of every frame. Screen recordings and phone videos are
+    # often variable frame rate, so frame_index / fps can drift by a second or more
+    # from what the browser shows; the dashboard uses these to pick the exact frame.
+    frame_times = []
+    writer = None
+    annotated_path = None
+    last_time = None
 
-    for frame_index, result in enumerate(results):
-        frames_processed = frame_index + 1
+    frame_index = -1
+    while True:
+        ok, frame = capture.read()
+        if not ok:
+            break
+        frame_index += 1
+
+        time_seconds = capture.get(cv2.CAP_PROP_POS_MSEC) / 1000.0
+        if last_time is not None and time_seconds <= last_time:
+            # Some backends do not report timestamps; fall back to the nominal rate.
+            time_seconds = frame_index / fps if fps else last_time
+        last_time = time_seconds
+        frame_times.append(round(time_seconds, 4))
+
+        result = model.predict(frame, conf=conf, imgsz=imgsz, verbose=False)[0]
         names = result.names
         height, width = result.orig_shape
-        time_seconds = frame_index / fps if fps else None
 
         for box in result.boxes:
             cls_id = int(box.cls[0])
@@ -97,7 +106,19 @@ def run_inference(model_path, video_path, conf=0.25, imgsz=640, save_annotated=F
             })
 
         if save_annotated:
-            annotated_save_dir = str(result.save_dir)
+            if writer is None:
+                out_dir = Path(annotated_dir).expanduser().resolve()
+                out_dir.mkdir(parents=True, exist_ok=True)
+                annotated_path = out_dir / f"{video_path.stem}-annotated.mp4"
+                writer = cv2.VideoWriter(
+                    str(annotated_path), cv2.VideoWriter_fourcc(*"mp4v"), fps or 30, (width, height)
+                )
+            writer.write(result.plot())
+
+    capture.release()
+    if writer is not None:
+        writer.release()
+    frames_processed = frame_index + 1
 
     payload = {
         "video": video_path.name,
@@ -111,6 +132,7 @@ def run_inference(model_path, video_path, conf=0.25, imgsz=640, save_annotated=F
             "height": height_px,
         },
         "classes": getattr(model, "names", {}),
+        "frame_times": frame_times,
         "summary": {
             "frames_processed": frames_processed,
             "detections": len(detections),
@@ -119,16 +141,9 @@ def run_inference(model_path, video_path, conf=0.25, imgsz=640, save_annotated=F
         "detections": detections,
     }
 
-    copied_annotated = None
-    if save_annotated and annotated_save_dir:
-        annotated_dir = Path(annotated_dir).expanduser().resolve()
-        annotated_dir.mkdir(parents=True, exist_ok=True)
-        candidates = sorted(Path(annotated_save_dir).glob("*"))
-        video_outputs = [p for p in candidates if p.suffix.lower() in {".avi", ".mp4", ".mov"}]
-        if video_outputs:
-            copied_annotated = annotated_dir / video_outputs[0].name
-            shutil.copy(video_outputs[0], copied_annotated)
-            payload["annotated_video"] = str(copied_annotated)
+    copied_annotated = annotated_path
+    if copied_annotated:
+        payload["annotated_video"] = str(copied_annotated)
 
     return payload, copied_annotated
 

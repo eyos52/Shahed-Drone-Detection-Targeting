@@ -8,6 +8,7 @@ const elements = {
   emptyVideoState: document.querySelector("#emptyVideoState"),
   exportCsv: document.querySelector("#exportCsv"),
   exportJson: document.querySelector("#exportJson"),
+  findingCounter: document.querySelector("#findingCounter"),
   findingTitle: document.querySelector("#findingTitle"),
   confidenceValue: document.querySelector("#confidenceValue"),
   timeValue: document.querySelector("#timeValue"),
@@ -16,16 +17,21 @@ const elements = {
   detectionRows: document.querySelector("#detectionRows"),
   inspectorPanel: document.querySelector("#inspectorPanel"),
   nextFinding: document.querySelector("#nextFinding"),
+  notice: document.querySelector("#notice"),
   openVideoButton: document.querySelector("#openVideoButton"),
   prevFinding: document.querySelector("#prevFinding"),
   reviewNote: document.querySelector("#reviewNote"),
+  reviewLayout: document.querySelector("#review"),
   runModel: document.querySelector("#runModel"),
+  runModelLabel: document.querySelector("#runModelLabel"),
+  selectedSection: document.querySelector("#selectedSection"),
   summaryClip: document.querySelector("#summaryClip"),
   summaryDetections: document.querySelector("#summaryDetections"),
-  summaryLine: document.querySelector("#summaryLine"),
+  summaryMeta: document.querySelector("#summaryMeta"),
   summaryModel: document.querySelector("#summaryModel"),
   summaryStatus: document.querySelector("#summaryStatus"),
   timeline: document.querySelector("#timeline"),
+  transport: document.querySelector("#transport"),
   toast: document.querySelector("#toast"),
   videoDropzone: document.querySelector("#videoDropzone"),
 };
@@ -38,6 +44,10 @@ let loadedPayload = null;
 let selectedVideoFile = null;
 let selectedVideoUrl = "";
 let animationFrameId = null;
+let frameCallbackId = null;
+let frameTimes = [];
+let detectionsByFrame = new Map();
+let presentedMediaTime = null;
 let toastTimer = null;
 
 function formatTime(seconds) {
@@ -76,8 +86,12 @@ function fpsLabel() {
 function resizeCanvas() {
   const rect = canvas.getBoundingClientRect();
   const ratio = window.devicePixelRatio || 1;
-  canvas.width = Math.round(rect.width * ratio);
-  canvas.height = Math.round(rect.height * ratio);
+  const width = Math.round(rect.width * ratio);
+  const height = Math.round(rect.height * ratio);
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
 }
 
@@ -103,17 +117,60 @@ function detectionTimeTolerance() {
   return 0.08;
 }
 
+function indexDetections() {
+  frameTimes = Array.isArray(loadedPayload && loadedPayload.frame_times)
+    ? loadedPayload.frame_times.map(Number)
+    : [];
+  detectionsByFrame = new Map();
+  detections.forEach((detection) => {
+    if (detection.frame == null) return;
+    const list = detectionsByFrame.get(detection.frame) || [];
+    list.push(detection);
+    detectionsByFrame.set(detection.frame, list);
+  });
+}
+
+// Index of the last frame whose timestamp is at or before `time` (the frame on screen).
+function frameAtTime(time) {
+  let lo = 0;
+  let hi = frameTimes.length - 1;
+  let found = -1;
+  const target = time + 0.001;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (frameTimes[mid] <= target) {
+      found = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return found;
+}
+
+function currentMediaTime() {
+  // While playing, requestVideoFrameCallback reports the exact time of the frame
+  // being painted; video.currentTime can run slightly ahead of it.
+  if (presentedMediaTime != null && !video.paused) return presentedMediaTime;
+  return Number(video.currentTime || 0);
+}
+
 function detectionsAtCurrentTime() {
   if (!detections.length) return [];
+  const currentTime = currentMediaTime();
+
+  // Exact path: the payload lists the real timestamp of every frame.
+  if (frameTimes.length) {
+    const frame = frameAtTime(currentTime);
+    return frame >= 0 ? detectionsByFrame.get(frame) || [] : [];
+  }
+
+  // Older payloads without frame_times: show the detections from the single
+  // nearest detected frame, never a mix of neighbouring frames.
   const timedDetections = detections.filter((detection) => Number.isFinite(Number(detection.time)));
   if (!timedDetections.length) {
     return activeDetectionIndex >= 0 ? [detections[activeDetectionIndex]] : [];
   }
-
-  const currentTime = Number(video.currentTime || 0);
-  const tolerance = detectionTimeTolerance();
-  const matches = timedDetections.filter((detection) => Math.abs(Number(detection.time) - currentTime) <= tolerance);
-  if (matches.length) return matches;
 
   const nearest = timedDetections.reduce((best, detection) => {
     const distance = Math.abs(Number(detection.time) - currentTime);
@@ -121,7 +178,9 @@ function detectionsAtCurrentTime() {
     return best;
   }, null);
 
-  return nearest && nearest.distance <= tolerance * 2.5 ? [nearest.detection] : [];
+  if (!nearest || nearest.distance > detectionTimeTolerance()) return [];
+  const frame = nearest.detection.frame;
+  return frame != null ? detectionsByFrame.get(frame) || [nearest.detection] : [nearest.detection];
 }
 
 function drawDetection(detection, videoRect) {
@@ -134,13 +193,16 @@ function drawDetection(detection, videoRect) {
   const label = `${detection.label} ${confidence}%`;
 
   ctx.lineWidth = 2;
-  ctx.strokeStyle = detection.label === "shahed" ? "#55b879" : "#d2a34f";
-  ctx.fillStyle = "rgba(18, 20, 24, 0.88)";
+  const color = detection.label === "shahed" ? "#4fbf7d" : "#e0a84f";
+  ctx.font = "500 12px Inter, system-ui, sans-serif";
+  const tagWidth = ctx.measureText(label).width + 14;
+  const tagY = y - 22 >= 0 ? y - 22 : y;
+  ctx.strokeStyle = color;
   ctx.strokeRect(x, y, w, h);
-  ctx.fillRect(x, Math.max(0, y - 30), Math.max(104, label.length * 7.2), 24);
-  ctx.fillStyle = "#eceff3";
-  ctx.font = "12px system-ui, sans-serif";
-  ctx.fillText(label, x + 8, Math.max(16, y - 13));
+  ctx.fillStyle = color;
+  ctx.fillRect(x - 1, tagY, tagWidth, 20);
+  ctx.fillStyle = "#0a0b0d";
+  ctx.fillText(label, x + 6, tagY + 14);
 }
 
 function drawOverlay() {
@@ -155,6 +217,14 @@ function drawOverlay() {
     .forEach((detection) => drawDetection(detection, videoRect));
 }
 
+const supportsFrameCallback = "requestVideoFrameCallback" in HTMLVideoElement.prototype;
+
+function onVideoFrame(now, metadata) {
+  presentedMediaTime = metadata.mediaTime;
+  drawOverlay();
+  frameCallbackId = video.requestVideoFrameCallback(onVideoFrame);
+}
+
 function updateOverlayWhilePlaying() {
   drawOverlay();
   if (!video.paused && !video.ended) {
@@ -162,9 +232,36 @@ function updateOverlayWhilePlaying() {
   }
 }
 
+function startOverlayLoop() {
+  if (supportsFrameCallback) {
+    if (frameCallbackId == null) frameCallbackId = video.requestVideoFrameCallback(onVideoFrame);
+    return;
+  }
+  if (animationFrameId) cancelAnimationFrame(animationFrameId);
+  updateOverlayWhilePlaying();
+}
+
+function stopOverlayLoop() {
+  presentedMediaTime = null;
+  if (frameCallbackId != null) {
+    video.cancelVideoFrameCallback(frameCallbackId);
+    frameCallbackId = null;
+  }
+  if (animationFrameId) {
+    cancelAnimationFrame(animationFrameId);
+    animationFrameId = null;
+  }
+  drawOverlay();
+}
+
 function setStatus(text, tone = "idle") {
   elements.summaryStatus.innerHTML = `<span class="status-dot" aria-hidden="true"></span>${text}`;
   elements.summaryStatus.className = `status ${tone}`;
+}
+
+function showNotice(message) {
+  elements.notice.textContent = message || "";
+  elements.notice.hidden = !message;
 }
 
 function showToast(message) {
@@ -181,9 +278,10 @@ function syncControls() {
   elements.prevFinding.disabled = !hasDetections;
   elements.nextFinding.disabled = !hasDetections;
   elements.exportCsv.disabled = !hasDetections;
+  elements.transport.hidden = !hasDetections;
   elements.runModel.hidden = !selectedVideoFile;
   elements.exportJson.hidden = !loadedPayload;
-  elements.openVideoButton.classList.toggle("primary", !selectedVideoFile);
+  elements.openVideoButton.classList.toggle("primary", !selectedVideoFile && !loadedPayload);
   elements.openVideoButton.classList.toggle("secondary", Boolean(selectedVideoFile));
   elements.runModel.classList.toggle("primary", Boolean(selectedVideoFile) && !loadedPayload);
   elements.runModel.classList.toggle("secondary", Boolean(loadedPayload));
@@ -193,27 +291,23 @@ function syncControls() {
 
 function syncInspector() {
   const detection = detections[activeDetectionIndex];
-  if (!detection) {
-    elements.inspectorPanel.hidden = true;
-    elements.detailGrid.hidden = true;
-    elements.findingTitle.textContent = "Select a detection.";
-    elements.confidenceValue.textContent = "";
-    elements.timeValue.textContent = "";
-    elements.fpsValue.textContent = "";
-    elements.sizeValue.textContent = "";
-    drawOverlay();
-    syncControls();
-    return;
+  const hasSidebar = Boolean(loadedPayload);
+  elements.inspectorPanel.hidden = !hasSidebar;
+  elements.reviewLayout.classList.toggle("has-sidebar", hasSidebar);
+  elements.selectedSection.hidden = !detection;
+  elements.findingCounter.textContent = detections.length
+    ? `${activeDetectionIndex + 1} / ${detections.length}`
+    : "0 / 0";
+
+  if (detection) {
+    elements.findingTitle.textContent = detection.label;
+    elements.confidenceValue.textContent = `${Math.round(detection.confidence * 100)}%`;
+    elements.timeValue.textContent = detectionTimeLabel(detection);
+    elements.fpsValue.textContent = fpsLabel();
+    elements.sizeValue.textContent = detection.size || estimateBoxSize(detection.box);
+    syncDecisionButtons(detection.reviewStatus || currentDecision);
   }
 
-  elements.inspectorPanel.hidden = false;
-  elements.detailGrid.hidden = false;
-  elements.findingTitle.textContent = detection.label;
-  elements.confidenceValue.textContent = detection.confidence.toFixed(3);
-  elements.timeValue.textContent = detectionTimeLabel(detection);
-  elements.fpsValue.textContent = fpsLabel();
-  elements.sizeValue.textContent = detection.size || estimateBoxSize(detection.box);
-  syncDecisionButtons(detection.reviewStatus || currentDecision);
   drawOverlay();
   syncControls();
 }
@@ -226,16 +320,16 @@ function syncDecisionButtons(decision) {
 
 function syncSummary() {
   elements.summaryClip.textContent = loadedVideoName || (loadedPayload && loadedPayload.video) || "No video loaded";
-  elements.summaryModel.textContent = (loadedPayload && loadedPayload.model) || "No model metadata";
+  elements.summaryModel.textContent = (loadedPayload && loadedPayload.model) || "No model run yet";
   elements.summaryDetections.textContent = loadedPayload ? String(detections.length) : "0";
-  elements.summaryLine.hidden = !loadedVideoName;
+  elements.summaryMeta.hidden = !loadedVideoName && !loadedPayload;
 
   if (loadedVideoName && loadedPayload) {
     setStatus("Ready", "ok");
   } else if (loadedVideoName) {
-    setStatus("Video", "idle");
+    setStatus("Video loaded", "idle");
   } else if (loadedPayload) {
-    setStatus("Detections", "idle");
+    setStatus("Detections loaded", "idle");
   } else {
     setStatus("Waiting", "idle");
   }
@@ -254,7 +348,9 @@ function seekDetection(index) {
 
 function highlightActiveRow() {
   document.querySelectorAll("[data-detection-index]").forEach((row) => {
-    row.classList.toggle("selected", Number(row.dataset.detectionIndex) === activeDetectionIndex);
+    const selected = Number(row.dataset.detectionIndex) === activeDetectionIndex;
+    row.classList.toggle("selected", selected);
+    if (selected && row.classList.contains("detection-row")) row.scrollIntoView({ block: "nearest" });
   });
 }
 
@@ -266,10 +362,11 @@ function renderTimeline() {
     ? video.duration
     : Number(loadedPayload && loadedPayload.frame_count) / Number(loadedPayload && loadedPayload.fps);
 
-  detections.forEach((detection) => {
+  detections.forEach((detection, index) => {
     if (!Number.isFinite(Number(detection.time)) || !Number.isFinite(duration) || duration <= 0) return;
     const marker = document.createElement("span");
     marker.className = `timeline-marker ${detection.reviewStatus || ""}`;
+    marker.dataset.detectionIndex = String(index);
     marker.style.left = `${Math.min(100, Math.max(0, (Number(detection.time) / duration) * 100))}%`;
     elements.timeline.appendChild(marker);
   });
@@ -292,25 +389,34 @@ function normalizeDetections(payload) {
 
 function renderDetectionRows() {
   elements.detectionRows.innerHTML = "";
-  elements.detectionRows.className = "";
 
   if (!detections.length) {
-    elements.detectionRows.className = "table-body-empty";
-    elements.detectionRows.textContent = "No detections loaded.";
+    const empty = document.createElement("p");
+    empty.className = "list-empty";
+    empty.textContent = "No detections in this clip.";
+    elements.detectionRows.appendChild(empty);
     return;
   }
 
   detections.forEach((detection, index) => {
     const row = document.createElement("button");
     row.type = "button";
-    row.className = "table-row";
+    row.className = "detection-row";
     row.dataset.detectionIndex = String(index);
-    row.innerHTML = `
-      <span>${detectionTimeLabel(detection)}</span>
-      <span>${detection.label}</span>
-      <span>${detection.confidence.toFixed(3)}</span>
-      <span>${boxLabel(detection.box)}</span>
-    `;
+
+    const cells = [
+      ["row-dot " + (detection.reviewStatus || ""), ""],
+      ["row-time", detectionTimeLabel(detection)],
+      ["row-label", detection.label],
+      ["row-conf", `${Math.round(detection.confidence * 100)}%`],
+    ];
+    cells.forEach(([className, text]) => {
+      const cell = document.createElement("span");
+      cell.className = className;
+      cell.textContent = text;
+      row.appendChild(cell);
+    });
+
     row.addEventListener("click", () => seekDetection(index));
     elements.detectionRows.appendChild(row);
   });
@@ -319,8 +425,10 @@ function renderDetectionRows() {
 function loadDetectionPayload(payload) {
   loadedPayload = payload;
   detections = normalizeDetections(payload);
+  indexDetections();
   if (payload.video) loadedVideoName = payload.video;
   activeDetectionIndex = detections.length ? 0 : -1;
+  showNotice("");
   renderDetectionRows();
   renderTimeline();
   syncSummary();
@@ -355,8 +463,9 @@ async function runModelFromDashboard() {
   formData.append("conf", "0.7");
 
   elements.runModel.disabled = true;
-  elements.runModel.textContent = "Running";
-  setStatus("Running", "running");
+  elements.runModelLabel.textContent = "Running…";
+  setStatus("Running model", "running");
+  showNotice("");
 
   try {
     const response = await fetch("/api/infer", {
@@ -373,12 +482,11 @@ async function runModelFromDashboard() {
     showToast("Model finished");
   } catch (error) {
     setStatus("Failed", "alert");
-    elements.detectionRows.className = "table-body-empty";
-    elements.detectionRows.textContent = error.message.includes("Failed to fetch")
-      ? "Start the backend with `python server.py`, then open http://127.0.0.1:5000."
-      : error.message;
+    showNotice(error.message.includes("Failed to fetch")
+      ? "Can't reach the backend. Start it with `python server.py`, then open http://127.0.0.1:5000."
+      : error.message);
   } finally {
-    elements.runModel.textContent = "Run model";
+    elements.runModelLabel.textContent = "Run model";
     elements.runModel.disabled = false;
     syncControls();
   }
@@ -428,31 +536,35 @@ elements.detectionsInput.addEventListener("change", async (event) => {
     loadDetectionPayload(JSON.parse(await file.text()));
   } catch (error) {
     setStatus("Invalid JSON", "alert");
-    elements.detectionRows.className = "table-body-empty";
-    elements.detectionRows.textContent = "Could not read this detections file.";
+    showNotice("Could not read this detections file.");
   }
+  event.target.value = "";
 });
 
 elements.runModel.addEventListener("click", runModelFromDashboard);
 elements.prevFinding.addEventListener("click", () => seekDetection(activeDetectionIndex - 1));
 elements.nextFinding.addEventListener("click", () => seekDetection(activeDetectionIndex + 1));
 
+function setDecision(decision) {
+  currentDecision = decision;
+  if (detections[activeDetectionIndex]) {
+    detections[activeDetectionIndex].reviewStatus = decision;
+    renderTimeline();
+    const dot = document.querySelector(`.detection-row[data-detection-index="${activeDetectionIndex}"] .row-dot`);
+    if (dot) dot.className = `row-dot ${decision}`;
+    highlightActiveRow();
+  }
+  syncDecisionButtons(decision);
+}
+
 document.querySelectorAll(".decision").forEach((button) => {
-  button.addEventListener("click", () => {
-    currentDecision = button.dataset.decision;
-    if (detections[activeDetectionIndex]) {
-      detections[activeDetectionIndex].reviewStatus = currentDecision;
-      renderTimeline();
-    }
-    syncDecisionButtons(currentDecision);
-  });
+  button.addEventListener("click", () => setDecision(button.dataset.decision));
 });
 
 elements.exportJson.addEventListener("click", () => {
   const payload = {
     video: loadedVideoName || (loadedPayload && loadedPayload.video) || null,
     model: loadedPayload ? loadedPayload.model || null : null,
-    decision: currentDecision,
     reviewer_note: elements.reviewNote.value,
     detections,
   };
@@ -480,14 +592,15 @@ video.addEventListener("loadedmetadata", () => {
   elements.emptyVideoState.hidden = true;
   syncInspector();
   renderTimeline();
+  highlightActiveRow();
 });
-video.addEventListener("play", () => {
-  if (animationFrameId) cancelAnimationFrame(animationFrameId);
-  updateOverlayWhilePlaying();
-});
-video.addEventListener("pause", drawOverlay);
+video.addEventListener("play", startOverlayLoop);
+video.addEventListener("pause", stopOverlayLoop);
+video.addEventListener("ended", stopOverlayLoop);
 video.addEventListener("seeked", drawOverlay);
-video.addEventListener("timeupdate", drawOverlay);
+video.addEventListener("timeupdate", () => {
+  if (video.paused || !supportsFrameCallback) drawOverlay();
+});
 window.addEventListener("resize", drawOverlay);
 
 document.addEventListener("keydown", (event) => {
@@ -495,9 +608,8 @@ document.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
   if (key === "arrowleft") seekDetection(activeDetectionIndex - 1);
   if (key === "arrowright") seekDetection(activeDetectionIndex + 1);
-  if (key === "c") document.querySelector('[data-decision="confirm"]').click();
-  if (key === "i") document.querySelector('[data-decision="ignore"]').click();
-  if (key === "m") document.querySelector('[data-decision="miss"]').click();
+  const shortcuts = { c: "confirm", i: "ignore", m: "miss" };
+  if (shortcuts[key] && detections[activeDetectionIndex]) setDecision(shortcuts[key]);
 });
 
 renderDetectionRows();

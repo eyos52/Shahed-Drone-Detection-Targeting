@@ -13,122 +13,97 @@
   <header class="appbar">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true"></span>
-      <strong>Shahed Review</strong>
+      <div class="brand-text">
+        <strong>Shahed Review</strong>
+        <span id="summaryMeta" class="meta" hidden>
+          <span id="summaryClip"></span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span id="summaryModel"></span>
+        </span>
+      </div>
     </div>
 
-    <nav class="tabs" aria-label="Sections">
-      <a class="active" href="#review" title="Review"><span aria-hidden="true">□</span><span>Review</span></a>
-      <a href="#detections" title="Detections"><span aria-hidden="true">≡</span><span>Detections</span></a>
-      <a href="#export" title="Export"><span aria-hidden="true">↧</span><span>Export</span></a>
-    </nav>
-
     <div class="toolbar" aria-label="Actions">
-      <label id="openVideoButton" class="button primary" for="videoInput">
-        <span aria-hidden="true">↑</span>
-        <span>Open</span>
-      </label>
-      <button id="runModel" class="primary" type="button" hidden>
-        <span aria-hidden="true">▶</span>
-        <span>Run</span>
-      </button>
-      <label id="openDetectionsButton" class="button secondary" for="detectionsInput">
-        <span aria-hidden="true">◇</span>
-        <span>Detections</span>
-      </label>
-      <button id="exportJson" class="secondary" type="button" hidden>
-        <span aria-hidden="true">✓</span>
-        <span>Save</span>
-      </button>
+      <span id="summaryStatus" class="status idle"><span class="status-dot" aria-hidden="true"></span>Waiting</span>
+      <label id="openDetectionsButton" class="button ghost" for="detectionsInput">Load JSON</label>
+      <label id="openVideoButton" class="button primary" for="videoInput">Open video</label>
+      <button id="runModel" type="button" hidden><span id="runModelLabel">Run model</span></button>
+      <button id="exportJson" type="button" hidden>Save review</button>
     </div>
   </header>
 
-  <main class="workspace">
-    <div id="summaryLine" class="summary-line" hidden>
-      <span id="summaryClip">No video loaded</span>
-      <span aria-hidden="true">·</span>
-      <span><strong id="summaryDetections">0</strong> detections</span>
-      <span aria-hidden="true">·</span>
-      <span id="summaryModel">No model</span>
-      <span aria-hidden="true">·</span>
-      <span id="summaryStatus" class="status idle"><span class="status-dot" aria-hidden="true"></span>Waiting</span>
-    </div>
-
-    <section id="review" class="review-layout">
-      <div class="video-panel">
-        <div id="videoDropzone" class="video-shell">
-          <video id="reviewVideo" controls playsinline></video>
-          <canvas id="overlayCanvas" aria-hidden="true"></canvas>
-          <label id="emptyVideoState" class="empty-video-state" for="videoInput">
-            <span aria-hidden="true">↑</span>
-            <strong>Open video</strong>
-            <small>Drop a video here or choose a file.</small>
-          </label>
-        </div>
-        <div class="transport">
-          <button id="prevFinding" class="icon-button" type="button" title="Previous finding (Left arrow)">‹</button>
-          <div class="timeline" id="timeline" aria-label="Detection timeline"></div>
-          <button id="nextFinding" class="icon-button" type="button" title="Next finding (Right arrow)">›</button>
-        </div>
+  <main id="review" class="review-layout">
+    <section class="stage">
+      <div id="videoDropzone" class="video-shell">
+        <video id="reviewVideo" controls playsinline></video>
+        <canvas id="overlayCanvas" aria-hidden="true"></canvas>
+        <label id="emptyVideoState" class="empty-video-state" for="videoInput">
+          <span class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>
+          </span>
+          <strong>Drop a video to start</strong>
+          <small>or click to browse</small>
+        </label>
       </div>
 
-      <aside id="inspectorPanel" class="inspector" aria-label="Current detection details" hidden>
-        <div class="panel-heading">
-          <span>Selected</span>
-          <h2 id="findingTitle">Select a detection.</h2>
+      <div id="transport" class="transport" hidden>
+        <button id="prevFinding" class="icon-button" type="button" title="Previous detection (←)" aria-label="Previous detection">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div class="timeline" id="timeline" aria-label="Detection timeline"></div>
+        <button id="nextFinding" class="icon-button" type="button" title="Next detection (→)" aria-label="Next detection">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+        <span id="findingCounter" class="counter">0 / 0</span>
+      </div>
+
+      <p id="notice" class="notice" role="alert" hidden></p>
+    </section>
+
+    <aside id="inspectorPanel" class="sidebar" aria-label="Review" hidden>
+      <section id="selectedSection" class="side-section">
+        <div class="selected-head">
+          <span class="eyebrow">Selected</span>
+          <h2 id="findingTitle">—</h2>
+          <span id="confidenceValue" class="confidence"></span>
         </div>
-        <dl id="detailGrid" class="detail-grid" hidden>
-          <div>
-            <dt>Confidence</dt>
-            <dd id="confidenceValue"></dd>
-          </div>
-          <div>
-            <dt>Time</dt>
-            <dd id="timeValue"></dd>
-          </div>
-          <div>
-            <dt>FPS</dt>
-            <dd id="fpsValue"></dd>
-          </div>
-          <div>
-            <dt>Size</dt>
-            <dd id="sizeValue"></dd>
-          </div>
+
+        <dl id="detailGrid" class="details">
+          <div><dt>Time</dt><dd id="timeValue"></dd></div>
+          <div><dt>Size</dt><dd id="sizeValue"></dd></div>
+          <div><dt>FPS</dt><dd id="fpsValue"></dd></div>
         </dl>
 
-        <div class="decision-row" role="group" aria-label="Review decision">
-          <button class="decision confirm active" data-decision="confirm" type="button">Correct <kbd>C</kbd></button>
-          <button class="decision ignore" data-decision="ignore" type="button">Ignore <kbd>I</kbd></button>
-          <button class="decision miss" data-decision="miss" type="button">Miss <kbd>M</kbd></button>
+        <div class="segmented" role="group" aria-label="Review decision">
+          <button class="decision confirm active" data-decision="confirm" type="button" title="Shortcut: C">Correct</button>
+          <button class="decision ignore" data-decision="ignore" type="button" title="Shortcut: I">Ignore</button>
+          <button class="decision miss" data-decision="miss" type="button" title="Shortcut: M">Miss</button>
         </div>
+      </section>
 
+      <section id="detections" class="side-section list-section">
+        <div class="section-heading">
+          <h2>Detections <span id="summaryDetections" class="count">0</span></h2>
+          <button id="exportCsv" class="link-button" type="button">Export CSV</button>
+        </div>
+        <div id="detectionRows" class="detection-list"></div>
+      </section>
+
+      <section class="side-section">
         <label class="note-field">
-          Notes
-          <textarea id="reviewNote" rows="5" placeholder="Notes..."></textarea>
+          <span class="eyebrow">Review notes</span>
+          <textarea id="reviewNote" rows="3" placeholder="Add notes for this clip…"></textarea>
         </label>
-      </aside>
-    </section>
-
-    <section id="detections" class="content-band">
-      <div class="section-heading">
-        <h2>Detections</h2>
-        <button id="exportCsv" class="icon-button" type="button" title="Download CSV">↧</button>
-      </div>
-      <div class="clip-table" role="table" aria-label="Detection table">
-        <div class="table-row table-head" role="row">
-          <span role="columnheader">Time</span>
-          <span role="columnheader">Label</span>
-          <span role="columnheader">Conf</span>
-          <span role="columnheader">Box</span>
-        </div>
-        <div id="detectionRows" class="table-body-empty">No detections.</div>
-      </div>
-    </section>
-
-    <section id="export" class="content-band export-band">
-      <h2>Export</h2>
-      <p class="plain-copy">Review JSON includes the loaded file, detections, decision, and notes.</p>
-    </section>
+      </section>
+    </aside>
   </main>
+
+  <footer class="hints" aria-hidden="true">
+    <span><kbd>←</kbd><kbd>→</kbd> navigate</span>
+    <span><kbd>C</kbd> correct</span>
+    <span><kbd>I</kbd> ignore</span>
+    <span><kbd>M</kbd> miss</span>
+  </footer>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
