@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: video-review-dashboard
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: USE_SLURM
+        value: "0"

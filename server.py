@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local backend for the Shahed dashboard."""
+"""Flask backend for the video review dashboard."""
 
 import json
 import os
@@ -8,6 +8,8 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from threading import Lock
+from uuid import uuid4
 
 from flask import Flask, jsonify, request, send_from_directory
 from werkzeug.utils import secure_filename
@@ -17,7 +19,7 @@ DASHBOARD_DIR = ROOT / "dashboard"
 UPLOAD_DIR = ROOT / "outputs" / "uploads"
 DETECTIONS_DIR = ROOT / "outputs" / "detections"
 VIDEO_OUTPUT_DIR = ROOT / "outputs" / "videos"
-MODEL_PATH = ROOT / "models" / "shahed_ft_real_v4" / "weights" / "best.pt"
+MODEL_PATH = ROOT / "models" / "final_v7i_n_1280_e60" / "weights" / "last.pt"
 
 sys.path.insert(0, str(ROOT / "scripts"))
 from run_inference import run_inference  # noqa: E402
@@ -29,6 +31,15 @@ SLURM_PARTITION = os.environ.get("SLURM_PARTITION", "short")
 SLURM_TIME = os.environ.get("SLURM_TIME", "00:30:00")
 
 app = Flask(__name__, static_folder=str(DASHBOARD_DIR), static_url_path="")
+app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024
+INFERENCE_LOCK = Lock()
+
+
+@app.errorhandler(413)
+def upload_too_large(error):
+    return jsonify({
+        "error": "Upload is too large. Please use a video smaller than 50 MB."
+    }), 413
 
 
 def run_inference_on_node(model_path, video_path, conf, imgsz, out_json):
@@ -69,10 +80,20 @@ def health():
 
 @app.post("/api/infer")
 def infer():
+    # Keep the second server thread available for health checks and page requests.
+    if not INFERENCE_LOCK.acquire(blocking=False):
+        return jsonify({"error": "Another video is processing. Please try again shortly."}), 429
+    try:
+        return process_upload()
+    finally:
+        INFERENCE_LOCK.release()
+
+
+def process_upload():
     if "video" not in request.files:
         return jsonify({"error": "Upload a video file first."}), 400
     if not MODEL_PATH.exists():
-        return jsonify({"error": "Model file missing: models/shahed_best.pt"}), 400
+        return jsonify({"error": f"Model file missing: {MODEL_PATH.relative_to(ROOT)}"}), 400
 
     video_file = request.files["video"]
     if not video_file.filename:
@@ -88,7 +109,8 @@ def infer():
     DETECTIONS_DIR.mkdir(parents=True, exist_ok=True)
     VIDEO_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-    filename = secure_filename(video_file.filename) or "uploaded-video.mp4"
+    original_filename = secure_filename(video_file.filename) or "uploaded-video.mp4"
+    filename = f"{uuid4().hex}-{original_filename}"
     video_path = UPLOAD_DIR / filename
     video_file.save(video_path)
 
@@ -111,6 +133,7 @@ def infer():
     except Exception as exc:
         return jsonify({"error": str(exc)}), 500
 
+    payload["video"] = original_filename
     payload["video_url"] = f"/uploads/{filename}"
     payload["json_path"] = str(output_json.relative_to(ROOT))
     if copied_annotated:
@@ -131,4 +154,4 @@ def output_video(filename):
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=True)
+    app.run(host="127.0.0.1", port=5000, debug=False)
