@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""First genuinely held-out evaluation of final_v7i_1280_e60 / last.pt.
+"""Held-out evaluation of a model (default: models/shahed_n_fall26) on the annotated clips.
+
+First run: python eval/build_testset.py   (then:  python eval/evaluate.py [SHAHED_WEIGHTS=path]).
 
 Everything in the repo until now was measured on the Roboflow validation split,
 which is also what the "test_*" directories contain -- identical ground-truth
@@ -16,16 +18,18 @@ Reports three things, because the aggregate alone hides what matters:
      negatives the annotator asserted, and they are the thing a detector
      deployed against night sky actually has to survive.
 """
-import csv, sys
+import csv, os, sys
 from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
 from ultralytics import YOLO
 
-S = Path('/lustre/scratch/client/users/muxing')
-DS = S/'testset/ds'
-W = S/'shahed_repo/models/final_v7i_1280_e60/weights/last.pt'
+HERE = Path(__file__).resolve().parent.parent
+REPO = HERE.parent
+WORK = HERE/'testset'     # made by eval/build_testset.py
+DS = WORK/'ds'
+W = Path(os.environ.get('SHAHED_WEIGHTS', REPO/'models/shahed_n_fall26/weights/shahed_n_fall26.pt'))
 CONF_REPORT = 0.25          # what a deployment would actually use
 IOU_MATCH = 0.5
 
@@ -42,7 +46,7 @@ else:
   print("\n" + "="*62 + "\n1. ULTRALYTICS METRICS (held-out set)\n" + "="*62)
   m = model.val(data=str(DS/'data.yaml'), split='test', imgsz=1280,
                 conf=0.001, iou=0.6, verbose=False, plots=False,
-                project=str(S/'testset'), name='val', exist_ok=True)
+                project=str(WORK), name='val', exist_ok=True)
   ap50 = dict(zip(m.box.ap_class_index, m.box.ap50))
   ap = dict(zip(m.box.ap_class_index, m.box.ap))
   print(f"  all   P {m.box.mp:.3f}  R {m.box.mr:.3f}  mAP50 {m.box.map50:.3f}  mAP50-95 {m.box.map:.3f}")

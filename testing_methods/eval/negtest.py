@@ -10,17 +10,19 @@ Also breaks results out by predicted class. The model has two: 'not' and
 'shahed'. Calling a fighter jet 'not' is correct behaviour; calling it 'shahed'
 is the failure. The distinction matters and the aggregate hides it.
 """
-import json, subprocess
+import json, os, subprocess
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 from ultralytics import YOLO
 import imageio_ffmpeg
 
-S = Path('/lustre/scratch/client/users/muxing')
-VID = next((S/'keepers').glob('k48_*.mp4'))
-FR  = S/'testset/frames_neg'; FR.mkdir(parents=True, exist_ok=True)
-OUT = S/'testset/overlay'; OUT.mkdir(parents=True, exist_ok=True)
+HERE = Path(__file__).resolve().parent.parent
+REPO = HERE.parent
+WORK = HERE/'testset'     # made by eval/build_testset.py
+VID = next((HERE/'annotations/clips').glob('k48_*.mp4'))
+FR  = WORK/'frames_neg'; FR.mkdir(parents=True, exist_ok=True)
+OUT = WORK/'overlay'; OUT.mkdir(parents=True, exist_ok=True)
 FF  = imageio_ffmpeg.get_ffmpeg_exe()
 CONF = 0.25
 
@@ -33,7 +35,7 @@ if not frames:
     raise SystemExit("no frames extracted -- check ffmpeg invocation")
 print(f"clip: {VID.name}\nframes: {len(frames)}  (ground truth: ZERO shahed)\n")
 
-model = YOLO(str(S/'shahed_repo/models/final_v7i_1280_e60/weights/last.pt'))
+model = YOLO(os.environ.get('SHAHED_WEIGHTS', str(REPO/'models/shahed_n_fall26/weights/shahed_n_fall26.pt')))
 SH = [i for i,n in model.names.items() if 'shahed' in str(n).lower()][0]
 print("classes:", model.names)
 

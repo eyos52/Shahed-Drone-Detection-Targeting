@@ -11,7 +11,7 @@ label was in the wrong place". Watching both boxes on the same frame can.
 
 Predictions are cached to preds.jsonl so re-rendering never re-runs inference.
 """
-import json, subprocess
+import json, os, subprocess
 from collections import defaultdict
 from pathlib import Path
 
@@ -19,10 +19,12 @@ from PIL import Image, ImageDraw
 from ultralytics import YOLO
 import imageio_ffmpeg
 
-S  = Path('/lustre/scratch/client/users/muxing')
-DS = S/'testset/ds'
-OUT = S/'testset/overlay'; OUT.mkdir(parents=True, exist_ok=True)
-W  = S/'shahed_repo/models/final_v7i_1280_e60/weights/last.pt'
+HERE = Path(__file__).resolve().parent.parent
+REPO = HERE.parent
+WORK = HERE/'testset'     # made by eval/build_testset.py
+DS = WORK/'ds'
+OUT = WORK/'overlay'; OUT.mkdir(parents=True, exist_ok=True)
+W = Path(os.environ.get('SHAHED_WEIGHTS', REPO/'models/shahed_n_fall26/weights/shahed_n_fall26.pt'))
 CONF = 0.25
 FF = imageio_ffmpeg.get_ffmpeg_exe()
 
@@ -30,7 +32,7 @@ model = YOLO(str(W))
 SH = [i for i,n in model.names.items() if 'shahed' in str(n).lower()][0]
 
 imgs = sorted((DS/'images/test').glob('*.jpg'))
-cache = S/'testset/preds.jsonl'
+cache = WORK/'preds.jsonl'
 if not cache.exists():
     with open(cache,'w') as fh:
         for i in range(0, len(imgs), 100):
