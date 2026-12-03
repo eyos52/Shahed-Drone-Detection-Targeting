@@ -91,9 +91,11 @@ Three kinds of evidence, from weakest to strongest:
 2. **5-fold cross-validation by video.** Each fold holds out whole videos the model never saw. This
    is the honest in-distribution estimate and is what the epoch count was chosen from. Folds are
    rebuilt with `make_cv_folds_fall26.py`.
-3. **Held-out clips** (`testing_methods/`). 12 hand-annotated clips collected after training. This
-   was measured on an earlier, larger model, and **the shipped nano model has not yet been scored
-   on it**. See `testing_methods/README.md`.
+3. **Held-out clips** (`testing_methods/`). 12 hand-annotated clips collected after training.
+   Result for the shipped nano model: shahed mAP50 0.096, recall 0.215 at IoU 0.5 (0.51 at IoU 0.1), and 31% of
+   empty frames get a false box. Results vary a lot by clip, and some labels are loose, so read
+   `testing_methods/README.md` before quoting these. This is a much harder, more realistic test
+   than the cross-validation.
 
 ### Known weaknesses (observed on earlier versions of this model)
 

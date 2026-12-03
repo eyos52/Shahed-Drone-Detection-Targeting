@@ -27,26 +27,36 @@ in the dataset zip on Box).
 hand in CVAT: 3,399 frames, 1,752 shahed instances, 1,647 frames annotated empty. No shared frames
 or source clips with training.
 
-| metric | result |
-|---|---|
-| shahed mAP50 | 0.091 |
-| shahed mAP50-95 | 0.030 |
-| precision | 0.275 |
-| recall @ IoU 0.5 | 0.235 |
-| recall @ IoU 0.1 | 0.506 |
-| false boxes on empty frames | 604 / 1,647 (36.7%) |
+Scored with `eval/evaluate.py` and `eval/negtest.py`. To reproduce, run `python eval/build_testset.py`
+once, then `python eval/evaluate.py` and `python eval/negtest.py` (GPU recommended). Set
+`SHAHED_WEIGHTS=path` to score a different model. The full output of the run below is in
+`results/eval_shahed_n_fall26.txt`.
 
-**Read this before quoting it:**
+| metric (conf 0.25, IoU 0.5) | shipped nano model | earlier YOLOv8s model |
+|---|---|---|
+| shahed mAP50 | **0.096** | 0.091 |
+| shahed mAP50-95 | **0.032** | 0.030 |
+| precision / recall (Ultralytics, conf 0.001) | 0.263 / 0.226 | 0.275 / 0.235 |
+| recall at IoU 0.5 | **0.215** (376 of 1,752) | 0.235 |
+| recall at IoU 0.1 | **0.510** (893 of 1,752) | 0.506 |
+| false boxes on empty frames | **516 / 1,647 (31.3%)**, about 470 per minute | 604 / 1,647 (36.7%) |
+| fighter-jet clip `k48`, shahed false positives | 13 of 263 frames (4.9%), 7 above 0.4 conf | 3 of 263 (1.1%) |
 
-- It was measured on the earlier **YOLOv8s** model (`final_v7i_1280_e60`), which is no longer in
-  the repo. The shipped model is the nano model `models/shahed_n_fall26/`, and it has **not** been
-  re-measured on this set. `eval/evaluate.py` does that (point `W` at
-  `models/shahed_n_fall26/weights/shahed_n_fall26.pt`).
-- Annotation quality is uneven. Recall doubles (0.235 to 0.506) when IoU is loosened from 0.5 to
-  0.1, so some boxes are loose labels, not missed targets. Treat recall as a range of 0.09-0.5.
-- The false-alarm rate does not depend on box tightness.
-- Negative control (`k48`, a fighter-jet clip with no shahed, 263 frames): the model called the
-  aircraft `not` in 82% of frames and gave only 3 shahed false positives.
+Recall by IoU threshold (nano): 0.1 → 0.510, 0.2 → 0.429, 0.3 → 0.332, 0.4 → 0.257, 0.5 → 0.215,
+0.7 → 0.081. `eval/overlay.py` produces this table and the overlay videos.
+
+**What the numbers say, and don't say:**
+
+- The two models score about the same on this set. The nano model is not worse than the larger one.
+- The scores are low. At IoU 0.5 the model finds about one shahed box in five, and about a third of
+  empty frames get a false box.
+- The results are very uneven across clips. `k14`, `k29` and `k84` reach 31-40% recall, while `k01`,
+  `k15`, `k24`, `k42` and `k44` are at or near 0%. One clip, `k11` (a near-pure negative), produces
+  371 false boxes on 419 empty frames, so it dominates the false-alarm total.
+- Annotation quality is uneven. Recall more than doubles when IoU is loosened from 0.5 to 0.1, so some of the misses are loose labels, not missed targets. Treat recall as a range, not a
+  point estimate. The false-alarm counts do not depend on box tightness.
+- `k48` is the negative control: the model called the jet `not` in 56% of frames, and gave 13 shahed
+  false positives (max confidence 0.62).
 
 An earlier version of this README also claimed that the shahed class was 99% synthetic and that
 validation leaked into train. Those statistics came from an older Roboflow export

@@ -1,8 +1,9 @@
 # Results
 
-> **Scope note.** The exhibits in `training_data_evidence/` and the "numbers" table below
-> describe the *earlier* Roboflow export and the YOLOv8s model. They do not describe the final
-> training set or the shipped nano model (`models/shahed_n_fall26/`). See `../README.md`.
+> **Scope note.** `evaluation_overlays/` and `eval_shahed_n_fall26.txt` are for the shipped nano
+> model (`models/shahed_n_fall26/`). `training_data_evidence/` and the "numbers" table at the bottom
+> describe the *earlier* Roboflow export and the YOLOv8s model, not the final training set.
+> Current numbers are in `../README.md`.
 
 Exhibits for the held-out evaluation. Small and self-contained; the full media
 set is in Box under `Senior Design TI Drone/Test Video Set/`.
