@@ -1,0 +1,80 @@
+# Source posts for the Shahed footage (X and YouTube), one URL per line.
+# Posts get deleted over time; the footage itself is in the Box dataset and test-video folders.
+# Each clip appears once. Video batches are in the order they were collected;
+# a clip that was first collected in an earlier batch is not repeated in a later one.
+
+## Clips with usable audio (23)
+# Also present in the video batches below. Useful for sound-detection work.
+https://x.com/1bin_dokhan/status/2036748054573744530/video/1
+https://x.com/MarioNawfal/status/2030463421506805772/video/1
+https://x.com/sentdefender/status/2031137553462522192/video/1
+https://x.com/visionergeo/status/2027796149256564804/video/1
+https://x.com/maria_avdv/status/1573965895931682818/video/1
+https://x.com/i/status/2110183096679305703
+https://youtube.com/shorts/xRgC5BBn6g8?si=6Y3rVfma2Q3TsCsr
+https://x.com/MenchOsint/status/2027837651345096893/video/1
+https://x.com/AMK_Mapping_/status/2027815166721855537/video/1
+https://x.com/Mrgunsngear/status/2044132036018044957/video/1
+https://x.com/bayraktar_1love/status/2020577354800632257/video/1
+https://x.com/bayraktar_1love/status/2076244138589122617/video/1
+https://x.com/clashreport/status/2033912115010867504/video/1
+https://x.com/MarioNawfal/status/2064472891052220600/video/1
+https://x.com/wartranslated/status/1986392448751264026/video/1
+https://x.com/bayraktar_1love/status/2085706664989114851/video/1
+https://x.com/Alex_Oloyede2/status/1928198963481448594/video/1
+https://x.com/MarioNawfal/status/2061978248485941253/video/1
+https://x.com/MarioNawfal/status/2064905971533488526/video/1
+https://x.com/TabzLIVE/status/2094932705922166824/video/1
+https://x.com/MarioNawfal/status/2007040422212784333/video/1
+https://x.com/bayraktar_1love/status/2086169340173308138/video/1
+https://x.com/elitepredatorss/status/2029473037985497558/video/1
+
+## Video clips by collection batch (38)
+
+# batch 1 (10)
+https://x.com/BRICSinfo/status/2027731426691649961/video/1
+https://x.com/TheDeadDistrict/status/2089340859279880655/video/1
+https://x.com/Osinttechnical/status/2047958586072982009/video/1
+https://x.com/BPartisans/status/2106410491371225190/video/1
+https://x.com/noFrontMilitar/status/2106647947844714929/video/1
+https://x.com/MarioNawfal/status/2034080988582592631/video/1
+https://x.com/jacksonhinkle/status/2027775338176987199/video/1
+https://x.com/visegrad24/status/2038578449946677340/video/1
+https://x.com/tntll1/status/2038720192356766046/video/1
+https://x.com/front_ukrainian/status/1865340043755196853/video/1
+
+# batch 2 (5)
+https://x.com/maria_avdv/status/1573965895931682818/video/1
+https://x.com/Osinttechnical/status/2080820581755236578/video/1
+https://x.com/clashreport/status/2101244526979416379/video/1
+https://x.com/visionergeo/status/2027796149256564804/video/1
+https://x.com/MarioNawfal/status/2030463421506805772/video/1
+
+# batch 3 (7)
+https://x.com/sentdefender/status/2031137553462522192/video/1
+https://x.com/Xenta777/status/2105686773909389630/video/1
+https://x.com/Osinttechnical/status/2106842318389084652/video/1
+https://x.com/Drone_Wars_/status/2105570920752357747/video/1
+https://x.com/bayraktar_1love/status/2108487378344300561/video/1
+https://x.com/ShaykhSulaiman/status/2109604741953261672/video/1
+https://x.com/wilendhornets/status/2109596594504908942/video/1
+
+# batch 4 (3)
+https://x.com/Gianl1974/status/2110037855791968514/video/1
+https://x.com/bayraktar_1love/status/2066533053107679394/video/1
+https://youtube.com/shorts/xRgC5BBn6g8?si=6Y3rVfma2Q3TsCsr
+
+# batch 5 (13)
+https://x.com/MenchOsint/status/2027837651345096893/video/1
+https://x.com/AMK_Mapping_/status/2027815166721855537/video/1
+https://x.com/Mrgunsngear/status/2044132036018044957/video/1
+https://x.com/bayraktar_1love/status/2020577354800632257/video/1
+https://x.com/bayraktar_1love/status/2076244138589122617/video/1
+https://x.com/nexta_tv/status/2038212297282236515/video/1
+https://x.com/MarioNawfal/status/2064472891052220600/video/1
+https://x.com/wartranslated/status/1986392448751264026/video/1
+https://x.com/bayraktar_1love/status/2085706664989114851/video/1
+https://x.com/Alex_Oloyede2/status/1928198963481448594/video/1
+https://x.com/MarioNawfal/status/2064905971533488526/video/1
+https://x.com/MarioNawfal/status/2007040422212784333/video/1
+https://x.com/bayraktar_1love/status/2086169340173308138/video/1

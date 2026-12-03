@@ -375,7 +375,7 @@ async function runModelFromDashboard() {
     setStatus("Failed", "alert");
     elements.detectionRows.className = "table-body-empty";
     elements.detectionRows.textContent = error.message.includes("Failed to fetch")
-      ? "Start the backend with `python server.py`, then open http://127.0.0.1:5000."
+      ? "Start the backend with `python dashboard/server.py`, then open http://127.0.0.1:5000."
       : error.message;
   } finally {
     elements.runModel.textContent = "Run model";

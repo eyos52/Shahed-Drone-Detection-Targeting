@@ -11,3 +11,6 @@ runs/
 *.zip
 *.avi
 .DS_Store
+
+# TI compile output
+board/out/

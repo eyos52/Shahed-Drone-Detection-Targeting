@@ -1,5 +1,9 @@
 # Results
 
+> **Scope note.** The exhibits in `training_data_evidence/` and the "numbers" table below
+> describe the *earlier* Roboflow export and the YOLOv8s model. They do not describe the final
+> training set or the shipped nano model (`models/shahed_n_fall26/`). See `../README.md`.
+
 Exhibits for the held-out evaluation. Small and self-contained; the full media
 set is in Box under `Senior Design TI Drone/Test Video Set/`.
 
@@ -51,7 +55,7 @@ than the detections being absent. Treat recall as a **0.09-0.5 range**, not a
 point estimate. The false-alarm rate does not depend on box tightness.
 
 Measured against `models/final_v7i_1280_e60/weights/last.pt` (YOLOv8s). The
-team has since moved to the nano model in `models/final_v7i_n_1280_e60/`;
+team has since moved to the nano model in `models/shahed_n_fall26/`;
 these detection numbers should be re-measured against it before being quoted.
 The dataset findings are properties of the data and apply to any model trained
 on it.

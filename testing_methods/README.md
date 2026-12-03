@@ -8,79 +8,50 @@ manifests (see **Regenerating**), or lives in Box.
 
 ## Why this exists
 
-The repository's reported metrics (`models/final_v7i_1280_e60/`, shahed
-mAP50 0.845) are **validation** metrics, not test metrics. Three findings,
-each independently checkable from files in this repo:
+The metrics saved with each model (`models/*/results.csv`, `per_class.csv`, the `test_*` folders)
+are **validation** scores. The final model trains on every real frame, and its `data.yaml` has no
+separate `test:` split (Ultralytics then reuses `val`), so those numbers say nothing about new
+footage. This folder supplies the missing piece:
 
-**1. There is no held-out test set.** The directories named `test_best_1280/`,
-`test_last_1280/` and `test_best_shahed_1280/` contain the same ground truth as
-the training-time validation run. Summing the ground-truth columns of all four
-committed confusion matrices:
+1. **A way to collect footage the model has never seen** (`discover/`, see Pipeline).
+2. **A way to score the model on it** (`eval/`), with ground truth drawn by hand in CVAT
+   (`annotations/`).
 
-| run | bird | not | shahed | total | shahed misses |
-|---|---|---|---|---|---|
-| v5i val | 614 | 561 | 774 | 1,949 | 121 |
-| v5i "test" | 614 | 561 | 774 | 1,949 | 121 |
-| v7i val | — | 1,175 | 774 | 1,949 | 121 |
-| v7i "test" | — | 1,175 | 774 | 1,949 | 121 |
+How the final model's training data was split, and why cross-validation by video was used
+instead of a fixed test set, is written up in the dataset notes (`data_classification_fall26.md`,
+in the dataset zip on Box).
 
-Identical. Likely cause: the training `data.yaml` has no `test:` key, and
-Ultralytics' `split='test'` silently falls back to `val` when it is absent.
-`best.pt` and `best_shahed.txt` ("epoch 58") were also *selected* on that set,
-so those numbers are a best-of-60, not an unbiased estimate.
+## Held-out evaluation (12 clips)
 
-**2. The shahed class is ~99% synthetic.** Counting by source in the Roboflow
-export `e-yjnj4/shahed-y4fsd` v5:
+12 clips collected from Telegram and YouTube *after* the original model was trained, annotated by
+hand in CVAT: 3,399 frames, 1,752 shahed instances, 1,647 frames annotated empty. No shared frames
+or source clips with training.
 
-| split | shahed-labelled | synthetic | real | unique real sources |
-|---|---|---|---|---|
-| train | 5,453 | 5,409 (99.2%) | 44 | **15** |
-| valid | 530 | 528 (99.6%) | 2 | 2 |
-| test | 258 | 257 (99.6%) | 1 | 1 |
+| metric | result |
+|---|---|
+| shahed mAP50 | 0.091 |
+| shahed mAP50-95 | 0.030 |
+| precision | 0.275 |
+| recall @ IoU 0.5 | 0.235 |
+| recall @ IoU 0.1 | 0.506 |
+| false boxes on empty frames | 604 / 1,647 (36.7%) |
 
-Renders carry a generated filename (`<20-28 random letters>0000_png.rf.<hash>`)
-matching the `shahed_dataset_1_synthetic` source in the original Colab
-pipeline. Verified visually: the 24 darkest shahed training images are all CGI
-on procedural cloud backdrops, several showing the backdrop's quadrilateral
-edge in frame. So the quoted 0.845 measures CGI detection, on a validation
-split that is itself 99.6% CGI.
+**Read this before quoting it:**
 
-**3. Train/validation leakage in the distractor classes.** 41.6% of validation
-and 44.7% of test images belong to a source clip that also has frames in train
-(83 named clip groups, e.g. `BirdsFlying` 1755/167/92). Confirmed duplicate
-source images across splits, flip-invariant dHash on pixel content: 148
-train<->valid, 76 train<->test, 18 valid<->test.
+- It was measured on the earlier **YOLOv8s** model (`final_v7i_1280_e60`), which is no longer in
+  the repo. The shipped model is the nano model `models/shahed_n_fall26/`, and it has **not** been
+  re-measured on this set. `eval/evaluate.py` does that (point `W` at
+  `models/shahed_n_fall26/weights/shahed_n_fall26.pt`).
+- Annotation quality is uneven. Recall doubles (0.235 to 0.506) when IoU is loosened from 0.5 to
+  0.1, so some boxes are loose labels, not missed targets. Treat recall as a range of 0.09-0.5.
+- The false-alarm rate does not depend on box tightness.
+- Negative control (`k48`, a fighter-jet clip with no shahed, 263 frames): the model called the
+  aircraft `not` in 82% of frames and gave only 3 shahed false positives.
 
----
-
-## First held-out evaluation
-
-11 clips collected from Telegram/YouTube *after* the model was trained, hand
-annotated in CVAT. No shared frames, source clips or platform with training.
-3,399 frames, 1,752 shahed instances, 1,647 frames annotated empty.
-
-| metric | held-out | repo quotes |
-|---|---|---|
-| shahed mAP50 | **0.091** | 0.845 |
-| shahed mAP50-95 | **0.030** | 0.700 |
-| precision | 0.275 | 0.993 |
-| recall @ IoU 0.5 | 0.235 | 0.844 |
-| recall @ IoU 0.1 | 0.506 | — |
-
-**Caveat, stated deliberately:** annotation quality on this set is imperfect.
-Recall more than doubles (0.235 -> 0.506) when IoU is loosened from 0.5 to 0.1,
-which means many detections land near but not tightly on the target — some of
-that is loose labelling, not model error. The honest range is 0.09-0.5, not a
-point estimate.
-
-False alarms are not affected by label tightness: **604 false boxes on 1,647
-frames annotated empty (36.7%)**, roughly 550 per minute of empty sky at 25fps.
-
-**Negative control** (`k48`, a fighter-jet clip with zero shahed, 263 frames):
-the model classified the aircraft as `not` in 82% of frames and produced only
-**3** shahed false positives (1.1%), two of them below 0.4 confidence. It
-rejects a large resolved aircraft well; the 550/min figure came from frames
-containing nothing at all.
+An earlier version of this README also claimed that the shahed class was 99% synthetic and that
+validation leaked into train. Those statistics came from an older Roboflow export
+(`shahed-y4fsd`) and **do not describe the final training set**, which is mostly real frames
+(1,806 real, 600 pasted cutouts and 150 synthetic images of the shahed class). The claims were removed.
 
 ---
 
@@ -175,8 +146,8 @@ python discover/cut_segments.py --segments $SCRATCH/segments/segments.csv \
 Curated clips, review cuts, overlay videos and evidence sheets are in Box.
 
 **Why media is not in git:** this repository is public, and the footage is
-third-party news and OSINT video. `docs/scraping-plan.md` 7.4 already says to
-ship a manifest plus a fetch script. The current repo shows why: the 13
+third-party news and OSINT video. The rule is to ship a manifest plus a fetch
+script. The current repo shows why: the 13
 original evaluation videos in `result_videos/` were committed *without* a
 manifest, and all 13 source tweets now return HTTP 404. The media survived;
 the provenance did not, and it cannot be reconstructed.
